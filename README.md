@@ -18,6 +18,9 @@ Measured on a Fire HDX 7 (3rd gen, stock Fire OS 4.5.5.3) with automated page tu
 ## Features
 
 - Lists books in `/sdcard/Books/` and one folder below it, with covers
+- Shows each book's own title and author, read from the file, instead of the file name
+- Sort by recently read, title or date added. Title order puts volume numbers in order (2 before 10)
+- A progress bar and page count on books you have started, and "Finished" on books you have read to the end
 - Right-to-left or left-to-right, as set in the book
 - Swipe or tap an edge to turn, pinch to zoom
 - Remembers where you stopped in each book
@@ -40,6 +43,7 @@ To remove it, uninstall it in Settings or run `adb uninstall io.github.ifdoco.hd
 ## Tested on
 
 - Fire HDX 7 (3rd gen), stock Fire OS 4.5.5.3: install, book list, reading, page-turn speed (0.31–0.35 s from touch to rest, no blank frames), open in Kindle, Home screen unchanged
+- Fire HDX 7, version 1.1: titles and authors for 69 books checked against the files, title sort, progress after reading
 - Android 4.4 emulator at 1600×2560: install, book list, reading, landscape spread, Home screen unchanged
 
 Other devices on Android 4.4 or later have not been tried yet. Reports are welcome.

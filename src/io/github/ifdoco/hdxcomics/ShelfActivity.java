@@ -34,7 +34,9 @@ public final class ShelfActivity extends Activity {
     private Shelf shelf;
     private Covers covers;
     private Rows rows;
-    private TextView status;
+    private static final String[] SORT_NAMES = {"Recent", "Title", "Added"};
+    private TextView status, sortAction;
+    private int sort;
     private GridView list;
     private List<Book> books = Collections.emptyList();
     private int epoch;
@@ -59,7 +61,20 @@ public final class ShelfActivity extends Activity {
         root.addView(heading);
         status = new TextView(this);
         status.setPadding(dp(16),0,dp(16),dp(8));
-        root.addView(status);
+        LinearLayout controls = new LinearLayout(this);
+        controls.setGravity(Gravity.CENTER_VERTICAL);
+        controls.addView(status, new LinearLayout.LayoutParams(0, -2, 1));
+        sort = getSharedPreferences("shelf-options", MODE_PRIVATE).getInt("sort", Book.RECENT);
+        if (sort < Book.RECENT || sort > Book.ADDED) sort = Book.RECENT;
+        sortAction = new TextView(this);
+        sortAction.setText("Sort: " + SORT_NAMES[sort]);
+        sortAction.setGravity(Gravity.CENTER);
+        sortAction.setPadding(dp(12), 0, dp(16), 0);
+        sortAction.setMinHeight(dp(48));
+        sortAction.setFocusable(true);
+        sortAction.setOnClickListener(v -> chooseSort());
+        controls.addView(sortAction);
+        root.addView(controls);
         list = new GridView(this);
         list.setNumColumns(columns(getResources().getDisplayMetrics().widthPixels));
         list.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
@@ -106,19 +121,36 @@ public final class ShelfActivity extends Activity {
         super.onDestroy();
     }
 
+    private void chooseSort() {
+        new AlertDialog.Builder(this).setTitle("Sort books")
+                .setSingleChoiceItems(SORT_NAMES, sort, (dialog, which) -> {
+                    dialog.dismiss();
+                    if (which == sort) return;
+                    sort = which;
+                    getSharedPreferences("shelf-options", MODE_PRIVATE).edit().putInt("sort", sort).apply();
+                    sortAction.setText("Sort: " + SORT_NAMES[sort]);
+                    Collections.sort(books, (a, b) -> Book.compare(a, b, sort));
+                    rows.notifyDataSetChanged();
+                    list.setSelection(0);
+                }).setNegativeButton("Cancel", null).show();
+    }
+
     private void refresh() {
         cancel();
         int ticket = epoch;
         status.setText("Reading the Books folder...");
         list.setEnabled(false);
+        sortAction.setEnabled(false);
+        final int order = sort;
         pending = worker.submit(() -> {
             try {
-                List<Book> result = shelf.scan();
+                List<Book> result = shelf.scan(order);
                 runOnUiThread(() -> {
                     if (ticket != epoch || isFinishing()) return;
                     books = result;
                     rows.notifyDataSetChanged();
                     list.setEnabled(true);
+                    sortAction.setEnabled(true);
                     status.setText(books.isEmpty()
                             ? "Put AZW3, AZW, MOBI or PDF files in Books or one folder below it."
                             : "Tap a book to read. Touch and hold for Kindle.");
@@ -140,6 +172,7 @@ public final class ShelfActivity extends Activity {
         int ticket = epoch;
         status.setText("Checking pages...");
         list.setEnabled(false);
+        sortAction.setEnabled(false);
         pending = worker.submit(() -> {
             AzwPages found = null;
             try {
@@ -149,6 +182,7 @@ public final class ShelfActivity extends Activity {
             runOnUiThread(() -> {
                 if (ticket != epoch || isFinishing()) return;
                 list.setEnabled(true);
+                sortAction.setEnabled(true);
                 status.setText("Tap a book to read. Touch and hold for Kindle.");
                 if (pages == null) {
                     offerKindle(book.file,"HDX Comics could not read this book as a DRM-free JPEG comic.");
@@ -202,7 +236,11 @@ public final class ShelfActivity extends Activity {
     // Same as the shelf this reader came from: three covers across, four on wide screens.
     private static int columns(int pixels) { return pixels >= 1500 ? 4 : 3; }
 
-    private static final class Holder { ImageView cover; TextView title, detail; }
+    private static final class Holder {
+        ImageView cover;
+        android.widget.ProgressBar bar;
+        TextView title, detail;
+    }
 
     private final class Rows extends BaseAdapter {
         public int getCount() { return books.size(); }
@@ -223,16 +261,21 @@ public final class ShelfActivity extends Activity {
                 h.cover.setScaleType(ImageView.ScaleType.FIT_CENTER);
                 h.cover.setBackgroundColor(0xFF1E2228);
                 tile.addView(h.cover, new LinearLayout.LayoutParams(-1, width * 3 / 2));
+                h.bar = new android.widget.ProgressBar(ShelfActivity.this, null,
+                        android.R.attr.progressBarStyleHorizontal);
+                h.bar.setIndeterminate(false);
+                tile.addView(h.bar, new LinearLayout.LayoutParams(-1, dp(4)));
                 h.title = new TextView(ShelfActivity.this);
                 h.title.setTextSize(15);
                 h.title.setTextColor(Color.WHITE);
-                h.title.setSingleLine(true);
+                h.title.setMaxLines(2);
                 h.title.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 h.title.setPadding(0,dp(6),0,0);
                 tile.addView(h.title);
                 h.detail = new TextView(ShelfActivity.this);
                 h.detail.setTextSize(12);
                 h.detail.setSingleLine(true);
+                h.detail.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 tile.addView(h.detail);
                 tile.setTag(h);
                 old = tile;
@@ -240,6 +283,11 @@ public final class ShelfActivity extends Activity {
             LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams)h.cover.getLayoutParams();
             if (lp.height != width * 3 / 2) { lp.height = width * 3 / 2; h.cover.setLayoutParams(lp); }
             Book book = getItem(i);
+            h.bar.setVisibility(book.inProgress() ? View.VISIBLE : View.INVISIBLE);
+            if (book.inProgress()) {
+                h.bar.setMax(book.total);
+                h.bar.setProgress(book.progress);
+            }
             h.title.setText(book.title);
             h.detail.setText(book.detail);
             covers.bind(h.cover, book, width);
