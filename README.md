@@ -59,6 +59,15 @@ $env:HDXCOMICS_KEY_PASSWORD = '<your password>'
 
 The first build creates `keystore\hdxcomics.p12`. Keep it to sign future updates. The APK is written to `out\hdxcomics.apk`.
 
+## Updates
+
+New releases and other old-hardware work are posted on X: [@IFD_OCO](https://x.com/IFD_OCO). Bug reports and questions go to [Issues](https://github.com/IFD-OCO/hdx-comics/issues).
+
+## Related
+
+- [fire-hdx-thor-runbook](https://github.com/IFD-OCO/fire-hdx-thor-runbook): unlock, TWRP and custom ROMs on the Fire HDX 7 (thor).
+- [mjolnir-thor-addon](https://github.com/IFD-OCO/mjolnir-thor-addon): faster boot and screen-off Wi-Fi for Mjölnir 1.0 on thor.
+
 ## License
 
-MIT. See [LICENSE](LICENSE).
+[MIT](LICENSE) covers only the original HDX Comics source code, resources, build script and documentation. It does not cover Android, Fire OS, Kindle, the Android SDK/JDK tools, books or any third-party material.
